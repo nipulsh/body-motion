@@ -76,7 +76,7 @@ Copy `.env.example` to `.env`. Everything is validated with Zod at startup — t
 | `CORS_ORIGIN` | no | *(empty)* | Comma-separated origins, or `*`; empty blocks all cross-origin requests |
 | `RATE_LIMIT_WINDOW_MS` | no | `900000` | Global rate-limit window |
 | `RATE_LIMIT_MAX` | no | `300` | Requests per window per IP |
-| `UPLOAD_RATE_LIMIT_MAX` | no | `20` | Job-creation requests per window per IP |
+| `UPLOAD_RATE_LIMIT_MAX` | no | `20` | Successful uploads (scan images, scan models, job creation) per window per IP; failed uploads are not counted. Demo-video generation has its own separate count with the same limit. |
 | `TRUST_PROXY` | no | `false` | Set `true` behind Render's proxy so rate limiting sees real client IPs |
 
 ## Supabase Storage

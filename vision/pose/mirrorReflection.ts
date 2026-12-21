@@ -96,11 +96,11 @@ export const DEFAULT_MIRROR_GEOMETRY: Readonly<MirrorGeometry> = {
   eyeFollowGain: 1.5,
   videoFollowGainX: 0.25,
   videoFollowGainY: 0.6,
-  videoZoom: 1.5,
-  videoMarginTopPx: 0,
-  videoMarginRightPx: 250,
-  videoMarginBottomPx: 50,
-  videoMarginLeftPx: 130,
+  videoZoom: 1.35,
+  videoMarginTopPx: 50,
+  videoMarginRightPx: 100,
+  videoMarginBottomPx: 120,
+  videoMarginLeftPx: 50,
   showVideo: false,
 };
 
