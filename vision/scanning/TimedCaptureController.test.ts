@@ -51,7 +51,7 @@ describe('TimedCaptureController', () => {
     vi.useRealTimers();
   });
 
-  it('takes 10 frames facing the camera, then asks to turn right and counts 3-2-1, then the same for left', async () => {
+  it('takes 10 frames facing the camera, then asks to turn right and counts 3-2-1, then the same for the back', async () => {
     const { controller, events, steps } = createController(async () => frame('f'));
 
     await controller.start();
@@ -62,7 +62,7 @@ describe('TimedCaptureController', () => {
     expect(angles).toEqual([
       ...Array(framesPerStage).fill(0),
       ...Array(framesPerStage).fill(90),
-      ...Array(framesPerStage).fill(270),
+      ...Array(framesPerStage).fill(180),
     ]);
     expect(steps).toEqual([
       'front:capture',
@@ -71,11 +71,11 @@ describe('TimedCaptureController', () => {
       'right:count:2',
       'right:count:1',
       'right:capture',
-      'left:turn',
-      'left:count:3',
-      'left:count:2',
-      'left:count:1',
-      'left:capture',
+      'back:turn',
+      'back:count:3',
+      'back:count:2',
+      'back:count:1',
+      'back:capture',
     ]);
     expect(controller.getSnapshot().captureStep).toBeNull();
   });

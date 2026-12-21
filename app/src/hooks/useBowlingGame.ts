@@ -17,6 +17,7 @@ import {
   type ThrowCue,
 } from '@vision/games/bowling/bowlingThrowFlow';
 import { HEAD_PIN_Z } from '../games/bowling/bowlingDimensions';
+import { raisedHandPoint } from '../games/bowling/raisedHandPoint';
 import { laneXForStart, launchFromRelease } from '../games/bowling/bowlingLaunch';
 import { BowlingPhysics } from '../games/bowling/bowlingPhysics';
 import { BowlingScene } from '../games/bowling/bowlingScene';
@@ -63,6 +64,8 @@ export function useBowlingGame({ onPlayerLeft }: { onPlayerLeft: () => void }) {
   const resultUntilRef = useRef(0);
   const shownAimXRef = useRef(0);
   const cueRef = useRef<ThrowCue | null>(null);
+  /** Fingertip of a hand raised above the shoulders, for hand-hover buttons. */
+  const handPointRef = useRef<{ x: number; y: number } | null>(null);
 
   const [phase, setPhaseState] = useState<BowlingGamePhase>('loading');
   const [cue, setCue] = useState<ThrowCue | null>(null);
@@ -88,6 +91,7 @@ export function useBowlingGame({ onPlayerLeft }: { onPlayerLeft: () => void }) {
   const onPose = useCallback(
     (pose: PoseResult | null) => {
       notePose(pose);
+      handPointRef.current = raisedHandPoint(pose);
       const t = performance.now();
       const swing = updateSwingDetector(swingRef.current, pose, t);
       swingRef.current = swing.state;
@@ -274,5 +278,6 @@ export function useBowlingGame({ onPlayerLeft }: { onPlayerLeft: () => void }) {
     sceneError,
     playAgain,
     leavingInSeconds,
+    handPointRef,
   };
 }

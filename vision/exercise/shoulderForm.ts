@@ -16,19 +16,25 @@ export interface ShoulderFormFrame {
    * hand goes up. Until the resting position is known this is the raw reading.
    */
   armAngle: Partial<Record<BodySide, number>>;
+  /**
+   * Elbow flexion per arm: 0° with the arm straight, growing as the elbow bends (about 145° fully
+   * bent). Read directly, with no resting zero: a straight arm is a fixed reference.
+   */
+  elbowFlexion: Partial<Record<BodySide, number>>;
   /** Whether both arms seen this frame are measured from their resting position. */
   zeroSet: boolean;
   /** Reference "up" in normalized image coordinates, locked to the screen edges. */
   upImage: { x: number; y: number };
 }
 
-/** Shoulder raises only report angles here: they have no held faults and do not score reps. */
+/** Shoulder and elbow exercises only report angles here: they have no held faults and do not score reps. */
 export type ShoulderFormResult = FormResult<ShoulderFormFrame, never>;
 
 type ShoulderFormConfig = typeof VISION_CONFIG.shoulderForm;
 
 const SIDES: readonly BodySide[] = ['left', 'right'];
 const JOINTS = { left: 'left_shoulder', right: 'right_shoulder' } as const;
+const ELBOWS = { left: 'left_elbow', right: 'right_elbow' } as const;
 
 /** Fewest frames that can make a hold, however slow the camera. */
 const MIN_HOLD_FRAMES = 5;
@@ -122,6 +128,12 @@ export class ShoulderFormMonitor {
     // The same reading the rep counter uses, so the number and the count cannot disagree about the arm.
     const joints = calculateJointAngles(pose).joints;
     const armAngle: ShoulderFormFrame['armAngle'] = {};
+    const elbowFlexion: ShoulderFormFrame['elbowFlexion'] = {};
+    for (const side of SIDES) {
+      const elbow = joints[ELBOWS[side]];
+      // The joint reading is the included angle, 180° for a straight arm.
+      if (elbow.available && elbow.angle !== undefined) elbowFlexion[side] = round1(Math.max(0, 180 - elbow.angle));
+    }
     let zeroSet = false;
     let missingZero = false;
     for (const side of SIDES) {
@@ -139,6 +151,6 @@ export class ShoulderFormMonitor {
       const rise = Math.max(0, reading.angle - rest);
       armAngle[side] = rise <= this.config.zeroDeadbandDeg ? 0 : round1(rise);
     }
-    return { armAngle, zeroSet: zeroSet && !missingZero, upImage: space.imageDirection(up) };
+    return { armAngle, elbowFlexion, zeroSet: zeroSet && !missingZero, upImage: space.imageDirection(up) };
   }
 }

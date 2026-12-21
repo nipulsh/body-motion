@@ -413,8 +413,33 @@ async function requestAnalysis(
     throw new AppError('GEMINI_ERROR', 'Gemini returned non-JSON analysis output.', 502);
   }
 
-  const parsed: GeminiAnalysisResponse = geminiAnalysisResponseSchema.parse(parsedJson);
-  return { parsed, text, response };
+  const result = geminiAnalysisResponseSchema.safeParse(withAnswerDefaults(parsedJson));
+  if (!result.success) {
+    logger.error('Gemini analysis did not match the expected shape', { issues: result.error.issues });
+    throw new AppError(
+      'GEMINI_ERROR',
+      'The posture analysis came back incomplete. Please try the scan again.',
+      502,
+      { details: { issues: result.error.issues }, expose: true },
+    );
+  }
+  return { parsed: result.data, text, response };
+}
+
+/**
+ * Fields added to the requested answer after the first release. The response schema asks for
+ * them, but a missing one must not fail a paid analysis: an answer that lists muscles was an
+ * analysis (`analysisPossible`), and no listed deformity is an empty list.
+ */
+function withAnswerDefaults(json: unknown): unknown {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return json;
+  const answer = { ...(json as Record<string, unknown>) };
+  if (typeof answer.analysisPossible !== 'boolean') {
+    answer.analysisPossible = Array.isArray(answer.muscles) && answer.muscles.length > 0;
+  }
+  if (!Array.isArray(answer.deformities)) answer.deformities = [];
+  if (!Array.isArray(answer.regionAssessment)) answer.regionAssessment = [];
+  return answer;
 }
 
 export async function runGeminiAnalysis(

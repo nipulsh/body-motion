@@ -1,6 +1,9 @@
 import { MIRROR_GESTURE_TARGET_ATTR } from '@vision/hand/gestureTargets';
 import { frameMarks, type BowlingGameScore } from '@vision/games/bowling/bowlingScoring';
+import { useRef } from 'react';
 import { useBowlingGame } from '../../hooks/useBowlingGame';
+import { useHandDwellCursor } from '../../hooks/useHandDwellCursor';
+import { HOVER_ATTR } from '../rehab/rehabUi';
 import { useWorkflow } from '../../workflow/WorkflowContext';
 import {
   mirrorGestureButtonClass,
@@ -33,10 +36,15 @@ function ScoreSheet({ score }: { score: BowlingGameScore }) {
   );
 }
 
+/** Seconds a raised hand must rest on a button to click it. */
+const HAND_DWELL_SECONDS = 1.5;
+
 export function BowlingGameScreen() {
   const { dispatch } = useWorkflow();
   const exit = () => dispatch({ type: 'SET_STAGE', stage: 'games_placeholder' });
-  // There is no hand pointer in the games: nobody in front of the mirror sends the player back to the games page.
+  // No fist/point pointer here: bowling swings would steer it. Instead a hand raised above the
+  // shoulders moves a cursor, and resting it on a button clicks it (`HAND_DWELL_SECONDS`).
+  // Nobody in front of the mirror also sends the player back to the games page.
   const {
     videoRef,
     canvasRef,
@@ -48,7 +56,11 @@ export function BowlingGameScreen() {
     sceneError,
     playAgain,
     leavingInSeconds,
+    handPointRef,
   } = useBowlingGame({ onPlayerLeft: exit });
+  const cursorRef = useRef<HTMLDivElement>(null);
+  const cursorArcRef = useRef<SVGCircleElement>(null);
+  useHandDwellCursor({ rootRef: stageRef, pointRef: handPointRef, cursorRef, arcRef: cursorArcRef, dwellSeconds: HAND_DWELL_SECONDS });
 
   return (
     <MirrorPortraitCard testId="mirror-bowling-card">
@@ -136,7 +148,7 @@ export function BowlingGameScreen() {
                       type="button"
                       variant="outline"
                       data-testid="bowling-play-again"
-                      {...{ [MIRROR_GESTURE_TARGET_ATTR]: 'true' }}
+                      {...{ [MIRROR_GESTURE_TARGET_ATTR]: 'true', [HOVER_ATTR]: 'true' }}
                       className={cn(mirrorGestureButtonClass, mirrorGestureButtonOnDarkClass, 'w-full')}
                       onClick={playAgain}
                     >
@@ -161,12 +173,38 @@ export function BowlingGameScreen() {
             type="button"
             variant="outline"
             data-testid="bowling-exit"
-            {...{ [MIRROR_GESTURE_TARGET_ATTR]: 'true' }}
-            className={cn(mirrorGestureButtonClass, 'absolute right-3 top-3 z-40')}
+            {...{ [MIRROR_GESTURE_TARGET_ATTR]: 'true', [HOVER_ATTR]: 'true' }}
+            className={cn(
+              mirrorGestureButtonClass,
+              'absolute right-3 top-3 z-40 data-[hover=true]:ring-4 data-[hover=true]:ring-primary',
+            )}
             onClick={exit}
           >
-            Exit
+            Back
           </Button>
+
+          <div
+            ref={cursorRef}
+            data-testid="bowling-hand-cursor"
+            className="pointer-events-none absolute left-0 top-0 z-50 -ml-6 -mt-6 h-12 w-12 will-change-transform"
+            style={{ transform: 'translate(-9999px, -9999px)' }}
+            aria-hidden
+          >
+            <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none">
+              <circle cx="12" cy="12" r="4" stroke="#fff" strokeWidth="1.5" />
+              <circle
+                ref={cursorArcRef}
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="var(--primary)"
+                strokeWidth="2"
+                strokeDasharray="0 63"
+                transform="rotate(-90 12 12)"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
         </div>
       </div>
     </MirrorPortraitCard>

@@ -6,6 +6,7 @@ import {
   coachingForFormFault,
   coachingForRestStarted,
   coachingForRepPhase,
+  movementCuesFor,
   createCoachingThrottleState,
   createFormCoachingState,
   formFaultCorrection,
@@ -36,29 +37,32 @@ describe('squat form corrections', () => {
     const first = coachingForFormFault('left_knee_inward', 1000, state);
     expect(first.decision).toMatchObject({ voiceText: 'Push your left knee out, keep it over your toes' });
     state = first.state;
+    // Time to act on it before it is said again.
     expect(coachingForFormFault('left_knee_inward', 3000, state).decision).toBeNull();
-    expect(coachingForFormFault('left_knee_inward', 5000, state).decision).not.toBeNull();
-    expect(coachingForFormFault(null, 9000, state).decision).toBeNull();
+    expect(coachingForFormFault('left_knee_inward', 8500, state).decision).toBeNull();
+    expect(coachingForFormFault('left_knee_inward', 9000, state).decision).not.toBeNull();
+    expect(coachingForFormFault(null, 20000, state).decision).toBeNull();
   });
 
   it('spaces out corrections when two faults alternate', () => {
     let state = createFormCoachingState();
     state = coachingForFormFault('left_knee_inward', 1000, state).state;
     expect(coachingForFormFault('hips_uneven', 1500, state).decision).toBeNull();
-    const hips = coachingForFormFault('hips_uneven', 4000, state);
+    expect(coachingForFormFault('hips_uneven', 5500, state).decision).toBeNull();
+    const hips = coachingForFormFault('hips_uneven', 6000, state);
     expect(hips.decision?.voiceText).toBe('Keep your hips level');
     state = hips.state;
     // The knee was last spoken at 1000, but the gap since the hips correction still applies.
-    expect(coachingForFormFault('left_knee_inward', 5500, state).decision).toBeNull();
-    expect(coachingForFormFault('left_knee_inward', 7000, state).decision).not.toBeNull();
+    expect(coachingForFormFault('left_knee_inward', 10500, state).decision).toBeNull();
+    expect(coachingForFormFault('left_knee_inward', 11000, state).decision).not.toBeNull();
   });
 });
 
 describe('deadlift form corrections', () => {
-  it('describes possible rounding without calling it an injury', () => {
-    expect(formFaultCorrection('possible_upper_back_rounding')).toBe('Your upper back may be rounding');
-    expect(formFaultCorrection('possible_lower_back_rounding')).toBe('Your lower back may be rounding');
-    expect(formFaultCorrection('possible_combined_rounding')).toBe('Your upper and lower back may be rounding');
+  it('describes possible rounding without calling it an injury, and says what to do', () => {
+    expect(formFaultCorrection('possible_upper_back_rounding')).toBe('Your upper back may be rounding, keep it flat');
+    expect(formFaultCorrection('possible_lower_back_rounding')).toBe('Your lower back may be rounding, keep it flat');
+    expect(formFaultCorrection('possible_combined_rounding')).toBe('Your back may be rounding, keep it flat');
   });
 });
 
@@ -69,7 +73,8 @@ describe('exerciseVoiceCoaching throttling', () => {
     expect(shouldSpeakCoaching(state, 'phase:HOLDING', now)).toBe(true);
     const next = recordCoachingSpeech(state, 'phase:HOLDING', now);
     expect(shouldSpeakCoaching(next, 'phase:HOLDING', now + 500)).toBe(false);
-    expect(shouldSpeakCoaching(next, 'phase:HOLDING', now + 4000)).toBe(true);
+    expect(shouldSpeakCoaching(next, 'phase:HOLDING', now + 4000)).toBe(false);
+    expect(shouldSpeakCoaching(next, 'phase:HOLDING', now + 6000)).toBe(true);
   });
 
   it('allows high-priority messages immediately', () => {
@@ -94,5 +99,24 @@ describe('exerciseVoiceCoaching throttling', () => {
     expect(coachingForCountdownStep(3)?.voiceText).toBe('3');
     expect(coachingForCountdownStep('start')).toBeNull();
     expect(coachingForRestStarted(30)?.voiceText).toBe('Set complete. Rest for 30 seconds.');
+  });
+});
+
+describe('movement cues', () => {
+  it('words the movement for the exercise being done', () => {
+    expect(movementCuesFor({ name: 'Elbow flexion' }).toward).toBe('Bend your elbows and bring your hands up');
+    expect(movementCuesFor({ name: 'Lateral raises' }).toward).toBe('Raise your arms out to the side');
+    expect(movementCuesFor({ name: 'Bodyweight squat', formCheck: 'squat' }).back).toBe('Now stand back up');
+    expect(movementCuesFor(null).toward).toBe('Move slowly to the target position');
+  });
+
+  it('talks through the first rep only, then just counts', () => {
+    const cues = movementCuesFor({ name: 'Elbow flexion' });
+    const first = coachingForRepPhase('MOVING_TO_TARGET', 'READY', 1000, createCoachingThrottleState(), 0, cues);
+    expect(first.decision?.voiceText).toBe('Bend your elbows and bring your hands up');
+    const later = coachingForRepPhase('MOVING_TO_TARGET', 'REP_COMPLETED', 20000, first.state, 3, cues);
+    expect(later.decision).toBeNull();
+    const count = coachingForRepPhase('REP_COMPLETED', 'RETURNING', 21000, later.state, 4, cues);
+    expect(count.decision?.voiceText).toBe('4');
   });
 });

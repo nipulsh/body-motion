@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+/** A clear English voice: a local one first (no network lag), then any English voice. */
+function pickVoice(): SpeechSynthesisVoice | null {
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const english = voices.filter((voice) => /^en[-_]/i.test(voice.lang));
+  return (
+    english.find((voice) => voice.localService && /natural|neural/i.test(voice.name)) ??
+    english.find((voice) => voice.localService) ??
+    english[0] ??
+    null
+  );
+}
+
 interface SpeakOptions {
   priority?: 'normal' | 'high';
 }
@@ -18,8 +30,17 @@ export function useVoiceInstructions(enabled = true) {
 
     speakingRef.current = true;
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.95;
+    // A little slower than normal speech: patients are moving, often a few metres away.
+    utterance.rate = 0.9;
     utterance.pitch = 1;
+    utterance.volume = 1;
+    const voice = pickVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = 'en-US';
+    }
     utterance.onend = () => {
       speakingRef.current = false;
       utteranceRef.current = null;

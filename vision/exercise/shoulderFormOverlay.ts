@@ -13,14 +13,16 @@ import type { ShoulderFormResult } from './shoulderForm';
 const ZERO_PROMPT = 'Hold your arms down to zero angles';
 
 const POINTS = {
-  left: { shoulder: 'leftShoulder', elbow: 'leftElbow', other: 'rightShoulder' },
-  right: { shoulder: 'rightShoulder', elbow: 'rightElbow', other: 'leftShoulder' },
+  left: { shoulder: 'leftShoulder', elbow: 'leftElbow', wrist: 'leftWrist', other: 'rightShoulder' },
+  right: { shoulder: 'rightShoulder', elbow: 'rightElbow', wrist: 'rightWrist', other: 'leftShoulder' },
 } as const;
 
 /**
- * Shoulder raise guides over the camera image: a dashed line straight down from each shoulder, an
- * arc from it to the arm, and how far that arm has risen. Each number starts at 0° with the arm
- * down and grows as the hand goes up. Until the resting position is set, the patient is asked for it.
+ * Shoulder and elbow guides over the camera image. At each shoulder: a dashed line straight down,
+ * an arc from it to the arm, and how far that arm has risen (0° with the arm down, growing as the
+ * hand goes up). At each elbow: the upper arm carried on past the elbow, an arc to the forearm, and
+ * the elbow flexion (0° straight). Until the shoulder's resting position is set, the patient is
+ * asked for it.
  */
 export function drawShoulderFormOverlay(
   ctx: CanvasRenderingContext2D,
@@ -61,6 +63,28 @@ export function drawShoulderFormOverlay(
       'neutral',
       fontPx,
     );
+  }
+
+  for (const side of ['left', 'right'] as const) {
+    const flexion = frame.elbowFlexion?.[side];
+    const names = POINTS[side];
+    const shoulder = point(names.shoulder);
+    const elbow = point(names.elbow);
+    const wrist = point(names.wrist);
+    if (flexion === undefined || !shoulder || !elbow || !wrist) continue;
+    const upper = Math.hypot(elbow.x - shoulder.x, elbow.y - shoulder.y);
+    const forearm = Math.hypot(wrist.x - elbow.x, wrist.y - elbow.y);
+    if (upper < 1 || forearm < 1) continue;
+    // The upper arm carried on past the elbow: the straight-arm line the flexion is measured from.
+    const reach = forearm;
+    const straight = {
+      x: elbow.x + ((elbow.x - shoulder.x) / upper) * reach,
+      y: elbow.y + ((elbow.y - shoulder.y) / upper) * reach,
+    };
+    drawAngleGuide(ctx, elbow, straight, wrist, 'neutral', lineWidth);
+    const other = point(names.other);
+    const outward = other ? Math.sign(shoulder.x - other.x) || 1 : 1;
+    drawLabel(ctx, { x: elbow.x + outward * labelOffset, y: elbow.y }, `${Math.round(flexion)}°`, 'neutral', fontPx);
   }
 
   if (!frame.zeroSet) {

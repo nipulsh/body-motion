@@ -12,16 +12,23 @@ import {
   coachingForViewPrompt,
   createCoachingThrottleState,
   createFormCoachingState,
+  movementCuesFor,
   type CoachingDecision,
 } from '../exercise/exerciseVoiceCoaching';
 import type { CountdownStep } from '../exercise/sessionState';
 import { useVoiceInstructions } from './useVoiceInstructions';
 
-export function useExerciseVoiceCoaching(voiceEnabled: boolean) {
+/** `exercise` words the movement cues ("Bend your elbows…" rather than "Move to the target"). */
+export function useExerciseVoiceCoaching(
+  voiceEnabled: boolean,
+  exercise?: { name?: string; formCheck?: string } | null,
+) {
   const { speak, cancel } = useVoiceInstructions(voiceEnabled);
   const throttleRef = useRef(createCoachingThrottleState());
   const formThrottleRef = useRef(createFormCoachingState());
   const previousPhaseRef = useRef<RepPhase | null>(null);
+  const cuesRef = useRef(movementCuesFor(exercise));
+  cuesRef.current = movementCuesFor(exercise);
 
   useEffect(() => {
     if (!voiceEnabled) cancel();
@@ -75,6 +82,7 @@ export function useExerciseVoiceCoaching(voiceEnabled: boolean) {
         Date.now(),
         throttleRef.current,
         repCount,
+        cuesRef.current,
       );
       throttleRef.current = result.state;
       previousPhaseRef.current = phase;

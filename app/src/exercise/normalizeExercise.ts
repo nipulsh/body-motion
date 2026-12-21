@@ -27,7 +27,13 @@ function inferFormCheck(exercise: Exercise): ExerciseFormCheck | undefined {
   if (/\blunges?\b|\bsplit squats?\b/i.test(exercise.name)) return 'lunge';
   if (/\bsquats?\b/i.test(exercise.name)) return 'squat';
   if (/\bdead\s?lifts?\b/i.test(exercise.name)) return 'deadlift';
-  if (/\bshoulder (abduction|flexion)\b|\b(lateral|front) raises?\b/i.test(exercise.name)) return 'shoulder';
+  // Every shoulder and elbow exercise gets the arm angles: shoulder rise and elbow flexion.
+  if (/\bshoulders?\b|\belbows?\b|\b(lateral|front|overhead) raises?\b|\bcurls?\b|\b(bi|tri)ceps?\b/i.test(exercise.name)) {
+    return 'shoulder';
+  }
+  // By body part only when the exercise targets nothing but arms: a plank lists shoulders too.
+  const parts = exercise.targetBodyParts ?? [];
+  if (parts.length > 0 && parts.every((part) => /^(shoulder|elbow)s?$/i.test(part.trim()))) return 'shoulder';
   return undefined;
 }
 

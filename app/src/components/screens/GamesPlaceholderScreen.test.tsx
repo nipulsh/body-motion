@@ -28,14 +28,12 @@ describe('GamesPlaceholderScreen', () => {
     container.remove();
   });
 
-  it('opens the balance bird game', () => {
+  it('no longer offers the balance bird game', () => {
     act(() => {
       root.render(<GamesPlaceholderScreen />);
     });
-    const play = container.querySelector<HTMLButtonElement>('[data-testid="play-balance-bird"]');
-    expect(play).not.toBeNull();
-    act(() => play?.click());
-    expect(dispatch).toHaveBeenCalledWith({ type: 'SET_STAGE', stage: 'balance_bird_game' });
+    expect(container.querySelector('[data-testid="play-balance-bird"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/balance bird/i);
   });
 
   it('returns to mirror home', () => {

@@ -15,7 +15,8 @@ export interface CoachingDecision {
   priority: CoachingPriority;
 }
 
-const DEFAULT_MIN_INTERVAL_MS = 3500;
+/** The same phase cue is not repeated sooner than this. */
+const DEFAULT_MIN_INTERVAL_MS = 6000;
 
 export function createCoachingThrottleState(): CoachingThrottleState {
   return { lastKey: null, lastSpokenAt: 0 };
@@ -41,19 +42,57 @@ export function recordCoachingSpeech(
   return { lastKey: key, lastSpokenAt: now };
 }
 
-export function mapPhaseToVoice(phase: RepPhase | null): string | null {
+/** What to say for each half of a rep, in the words of the exercise being done. */
+export interface MovementCues {
+  toward: string;
+  back: string;
+}
+
+const GENERIC_CUES: MovementCues = {
+  toward: 'Move slowly to the target position',
+  back: 'Now come back slowly to the start',
+};
+
+/** Exercise-specific wording for the movement, from the exercise's name and form check. */
+export function movementCuesFor(exercise: { name?: string; formCheck?: string } | null | undefined): MovementCues {
+  const name = exercise?.name?.toLowerCase() ?? '';
+  if (/\bcurls?\b|\belbow flexion\b|\bbiceps?\b/.test(name)) {
+    return { toward: 'Bend your elbows and bring your hands up', back: 'Now straighten your arms slowly' };
+  }
+  if (/\belbow extension\b|\btriceps?\b/.test(name)) {
+    return { toward: 'Straighten your elbows fully', back: 'Now bend your elbows slowly' };
+  }
+  if (/\bfront raises?\b|\bshoulder flexion\b/.test(name)) {
+    return { toward: 'Raise your arms in front of you', back: 'Now lower your arms slowly' };
+  }
+  if (/\blateral raises?\b|\bshoulder abduction\b/.test(name)) {
+    return { toward: 'Raise your arms out to the side', back: 'Now lower your arms slowly' };
+  }
+  switch (exercise?.formCheck) {
+    case 'squat':
+      return { toward: 'Bend your knees and sit back', back: 'Now stand back up' };
+    case 'lunge':
+      return { toward: 'Step forward and lower your back knee', back: 'Now push back up to standing' };
+    case 'deadlift':
+      return { toward: 'Hinge at your hips, keep your back flat', back: 'Now stand up tall' };
+    case 'shoulder':
+      return { toward: 'Raise your arms', back: 'Now lower your arms slowly' };
+    default:
+      return GENERIC_CUES;
+  }
+}
+
+export function mapPhaseToVoice(phase: RepPhase | null, cues: MovementCues = GENERIC_CUES): string | null {
   switch (phase) {
-    case 'READY':
-      return 'Get ready';
     case 'MOVING_TO_TARGET':
-      return 'Move toward the target';
-    case 'TARGET_REACHED':
+      return cues.toward;
     case 'HOLDING':
-      return 'Hold';
+      return 'Hold it there';
     case 'RETURNING':
-      return 'Return to starting position';
+      return cues.back;
     case 'REP_COMPLETED':
       return 'Good rep';
+    // READY needs no words, and TARGET_REACHED is gone a moment later.
     default:
       return null;
   }
@@ -63,13 +102,13 @@ export function mapFeedbackToVoice(feedback: string | undefined): string | null 
   if (!feedback) return null;
   const normalized = feedback.toLowerCase();
   if (normalized === 'good') return 'Good rep';
-  if (normalized === 'hold' || normalized === 'hold at target position') return 'Hold';
-  if (normalized === 'move toward target position') return 'Move toward the target';
-  if (normalized === 'return to starting position') return 'Return to starting position';
+  if (normalized === 'hold' || normalized === 'hold at target position') return 'Hold it there';
+  if (normalized === 'move toward target position') return GENERIC_CUES.toward;
+  if (normalized === 'return to starting position') return GENERIC_CUES.back;
   if (normalized === 'exercise complete') return 'Exercise complete';
-  if (normalized.includes('visible to the camera')) return 'Please move into position';
-  if (normalized.includes('move toward target')) return 'Move toward the target';
-  if (normalized.includes('move your')) return 'Move toward the target';
+  if (normalized.includes('visible to the camera')) return 'Step back until your whole body is on the screen';
+  if (normalized.includes('move toward target')) return GENERIC_CUES.toward;
+  if (normalized.includes('move your')) return GENERIC_CUES.toward;
   return null;
 }
 
@@ -79,6 +118,7 @@ export function coachingForRepPhase(
   now: number,
   state: CoachingThrottleState,
   repCount = 0,
+  cues: MovementCues = GENERIC_CUES,
 ): { decision: CoachingDecision | null; state: CoachingThrottleState } {
   if (phase === 'READY') {
     return { decision: null, state };
@@ -100,7 +140,11 @@ export function coachingForRepPhase(
     };
   }
 
-  const voiceText = mapPhaseToVoice(phase);
+  // Movement cues teach the first rep. After that only the counts are spoken, so the patient is
+  // not talked through every rep.
+  if (repCount > 0) return { decision: null, state };
+
+  const voiceText = mapPhaseToVoice(phase, cues);
   if (!voiceText) return { decision: null, state };
 
   const key = `phase:${phase}`;
@@ -163,10 +207,10 @@ export function coachingForCountdownStep(step: CountdownStep): CoachingDecision 
   }
 }
 
-/** Minimum gap before the same form correction is spoken again; longer than the sentence itself. */
-const FORM_CORRECTION_REPEAT_MS = 4000;
+/** Minimum gap before the same form correction is spoken again: time to act on it first. */
+const FORM_CORRECTION_REPEAT_MS = 8000;
 /** Minimum gap between any two form corrections, so alternating faults do not talk over each other. */
-const FORM_CORRECTION_GAP_MS = 3000;
+const FORM_CORRECTION_GAP_MS = 5000;
 
 export interface FormCoachingState {
   lastSpokenAt: number;
@@ -192,13 +236,13 @@ export function formFaultCorrection(code: FormFaultCode): string {
     case 'chest_dropping':
       return 'Keep your chest up and your back straight';
     case 'possible_upper_back_rounding':
-      return 'Your upper back may be rounding';
+      return 'Your upper back may be rounding, keep it flat';
     case 'possible_lower_back_rounding':
-      return 'Your lower back may be rounding';
+      return 'Your lower back may be rounding, keep it flat';
     case 'possible_combined_rounding':
-      return 'Your upper and lower back may be rounding';
+      return 'Your back may be rounding, keep it flat';
     case 'trunk_leaning_sideways':
-      return 'Keep your back straight, do not lean to the side';
+      return 'Stay upright, do not lean to the side';
     case 'hips_uneven':
       return 'Keep your hips level';
     case 'shoulders_uneven':
@@ -242,7 +286,7 @@ export function coachingForPositioning(message: string): CoachingDecision | null
   if (normalized.includes('FULL BODY')) {
     return {
       speak: true,
-      voiceText: 'Make sure your full body is visible',
+      voiceText: 'Step back so the mirror can see you from head to feet',
       key: 'position_full_body',
       priority: 'normal',
     };
@@ -250,7 +294,7 @@ export function coachingForPositioning(message: string): CoachingDecision | null
   if (normalized.includes('MOVE INTO POSITION')) {
     return {
       speak: true,
-      voiceText: 'Please move into position',
+      voiceText: 'Stand in the middle of the mirror, facing it',
       key: 'position_adjust',
       priority: 'normal',
     };

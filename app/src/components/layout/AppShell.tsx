@@ -3,6 +3,7 @@ import { useSmartMirrorWindow } from '../../hooks/useSmartMirrorWindow';
 import { MirrorHandNavigationLayer, MirrorHandStatusBanner } from '../smartMirror/MirrorHandNavigationLayer';
 import { SmartMirrorPublisher } from '../smartMirror/SmartMirrorPublisher';
 import { KioskScreenRotate } from './KioskScreenRotate';
+import { VoiceNavigation } from '../../voice/VoiceNavigation';
 
 interface AppShellProps {
   children: ReactNode;
@@ -23,8 +24,11 @@ export function AppShell({ children }: AppShellProps) {
       {publisher}
       <MirrorHandNavigationLayer>
         <KioskScreenRotate>
-          {children}
-          <MirrorHandStatusBanner />
+          {/* Inside the rotated stage, so its status reads upright. "Mirror, <button>" clicks that button. */}
+          <VoiceNavigation>
+            {children}
+            <MirrorHandStatusBanner />
+          </VoiceNavigation>
         </KioskScreenRotate>
       </MirrorHandNavigationLayer>
     </>

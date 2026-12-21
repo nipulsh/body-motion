@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSmartMirrorHandNavigation } from '../../hooks/useSmartMirrorHandNavigation';
+import { useVoiceNavStatus } from '../../voice/VoiceNavigation';
 import { useWorkflow } from '../../workflow/WorkflowContext';
 import type { WorkflowStage } from '../../workflow/types';
 import { formatMirrorHandUnavailableMessage } from './mirrorHandStatusCopy';
@@ -35,6 +36,7 @@ const BOTTOM_HINT_STAGES: ReadonlySet<WorkflowStage> = new Set<WorkflowStage>([
  */
 export function MirrorHandStatusBanner() {
   const hand = useContext(MirrorHandStatusContext);
+  const voiceReady = useVoiceNavStatus() === 'ready';
   if (!hand?.enabled) return null;
   const { status, error } = hand;
   const place = hand.atTop ? 'top-1' : 'bottom-4';
@@ -65,6 +67,7 @@ export function MirrorHandStatusBanner() {
         aria-hidden
       >
         Pinch thumb and index to drag. Spread both hands to zoom the model. Make a fist to select.
+        {voiceReady ? ' Or say “Mirror” and a button name.' : null}
       </p>
     );
   }

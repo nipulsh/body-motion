@@ -22,17 +22,6 @@ export function GamesPlaceholderScreen() {
         <Button
           type="button"
           variant="outline"
-          data-testid="play-balance-bird"
-          {...{ [MIRROR_GESTURE_TARGET_ATTR]: 'true' }}
-          className={cn(mirrorGestureMenuButtonClass)}
-          onClick={() => dispatch({ type: 'SET_STAGE', stage: 'balance_bird_game' })}
-        >
-          Balance birds
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
           data-testid="play-bowling"
           {...{ [MIRROR_GESTURE_TARGET_ATTR]: 'true' }}
           className={cn(mirrorGestureMenuButtonClass)}

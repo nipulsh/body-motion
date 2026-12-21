@@ -65,6 +65,7 @@ export const EXERCISE_LIBRARY: Exercise[] = [
     id: 'library_elbow_flexion',
     name: 'Elbow flexion',
     description: 'Bend both elbows, bringing your hands toward your shoulders, then extend back.',
+    formCheck: 'shoulder',
     targetBodyParts: ['elbow'],
     difficulty: 'beginner',
     sets: 1,

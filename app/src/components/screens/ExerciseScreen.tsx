@@ -69,7 +69,7 @@ const TRANSITION_WITH_SUMMARY_MS = 8000;
 /** Squat and lunge models: the patient must face the set's way this long before the countdown goes on. */
 const VIEW_SETTLE_MS = 800;
 /** How often the turn-to-the-camera prompt is repeated while the patient faces the wrong way. */
-const VIEW_PROMPT_REPEAT_MS = 6000;
+const VIEW_PROMPT_REPEAT_MS = 10000;
 
 /** The exercise kind a front or side choice was made for. */
 function choiceKind(choice: ViewChoice): RangeModel['kind'] {
@@ -160,7 +160,7 @@ export function ExerciseScreen({ variant = 'clinical' }: { variant?: 'clinical' 
     speakViewPrompt,
     resetPhaseTracking,
     cancel: cancelVoice,
-  } = useExerciseVoiceCoaching(voiceEnabled);
+  } = useExerciseVoiceCoaching(voiceEnabled, exercise);
 
   const {
     demoVideoUrl,
