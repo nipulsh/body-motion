@@ -1,6 +1,7 @@
 import { FilesetResolver, HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision';
 import { VISION_CONFIG } from '../config';
 import { VisionError } from '../errors';
+import { InferenceTimingLog, logDelegate } from '../perf/inferenceTimingLog';
 
 type MediaPipeDelegate = 'GPU' | 'CPU';
 
@@ -56,6 +57,8 @@ export class HandDetector {
   private landmarker: HandLandmarker | null = null;
   private initializing: Promise<void> | null = null;
   private lastTimestamp = -1;
+  private delegate: MediaPipeDelegate | null = null;
+  private readonly timing = new InferenceTimingLog('hands');
 
   isReady(): boolean {
     return this.landmarker !== null;
@@ -86,11 +89,18 @@ export class HandDetector {
     const nextTimestamp = Math.max(timestamp, this.lastTimestamp + 1);
     this.lastTimestamp = nextTimestamp;
     let result;
+    const startedAt = this.timing.start();
     try {
       result = this.landmarker.detectForVideo(video, nextTimestamp);
     } catch {
       return null;
     }
+    const source = 'readyState' in video ? 'video' : 'canvas copy';
+    this.timing.end(startedAt, {
+      delegate: this.delegate,
+      model: source,
+      found: handLandmarkSets(result.landmarks).length,
+    });
     const hands: DetectedHand[] = [];
     const landmarkSets = handLandmarkSets(result.landmarks);
     const handedness = result.handedness ?? result.handednesses;
@@ -117,6 +127,7 @@ export class HandDetector {
     this.landmarker = null;
     this.initializing = null;
     this.lastTimestamp = -1;
+    this.delegate = null;
   }
 
   private async createLandmarker(): Promise<void> {
@@ -124,8 +135,12 @@ export class HandDetector {
       const fileset = await FilesetResolver.forVisionTasks(VISION_CONFIG.mediapipe.wasmAssetPath);
       try {
         this.landmarker = await this.createWithDelegate(fileset, VISION_CONFIG.mediapipe.delegate);
-      } catch {
+        this.delegate = VISION_CONFIG.mediapipe.delegate;
+        logDelegate('hands', VISION_CONFIG.mediapipe.delegate, this.delegate);
+      } catch (gpuError) {
         this.landmarker = await this.createWithDelegate(fileset, 'CPU');
+        this.delegate = 'CPU';
+        logDelegate('hands', VISION_CONFIG.mediapipe.delegate, this.delegate, gpuError);
       }
     } catch (err) {
       throw new VisionError(

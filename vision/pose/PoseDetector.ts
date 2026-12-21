@@ -1,6 +1,7 @@
 import { FilesetResolver, PoseLandmarker, type MPMask, type PoseLandmarkerResult } from '@mediapipe/tasks-vision';
 import { VISION_CONFIG } from '../config';
 import { VisionError } from '../errors';
+import { InferenceTimingLog, logDelegate } from '../perf/inferenceTimingLog';
 import type { PoseLandmark, PoseResult, PoseSilhouette } from '../types';
 import { PoseTargetLock } from './poseTargetLock';
 import { silhouetteFromMask } from './silhouette';
@@ -90,6 +91,7 @@ export class PoseDetector {
   private optionsQueue: Promise<void> = Promise.resolve();
   /** Only the locked person is returned, until they leave the mirror. */
   private readonly targetLock = new PoseTargetLock();
+  private readonly timing = new InferenceTimingLog('pose');
 
   isReady(): boolean {
     return this.landmarker !== null;
@@ -142,18 +144,24 @@ export class PoseDetector {
     if (timestamp <= this.lastTimestamp) return null;
 
     this.lastTimestamp = timestamp;
+    const startedAt = this.timing.start();
     if (!this.segmentationOn) {
       const result = this.landmarker.detectForVideo(video, timestamp);
+      this.timing.end(startedAt, { delegate: this.delegate, model: this.modelOn, found: result.landmarks?.length ?? 0 });
       const index = this.lockedIndex(result, video, timestamp);
       return index === null ? null : toPoseResult(result, index, video, timestamp, undefined);
     }
     let output: PoseResult | null = null;
+    let found = 0;
     this.landmarker.detectForVideo(video, timestamp, (result) => {
+      found = result.landmarks?.length ?? 0;
       const index = this.lockedIndex(result, video, timestamp);
       if (index === null) return;
       // Masks come one per body, in the same order as the landmarks.
       output = toPoseResult(result, index, video, timestamp, readSilhouette(result.segmentationMasks?.[index]));
     });
+    // Includes the mask read-back, which is the point: it is part of the frame's cost.
+    this.timing.end(startedAt, { delegate: this.delegate, model: `${this.modelOn}+mask`, found });
     return output;
   }
 
@@ -212,9 +220,11 @@ export class PoseDetector {
       try {
         this.landmarker = await this.createWithDelegate(fileset, VISION_CONFIG.mediapipe.delegate);
         this.delegate = VISION_CONFIG.mediapipe.delegate;
-      } catch {
+        logDelegate('pose', VISION_CONFIG.mediapipe.delegate, this.delegate);
+      } catch (gpuError) {
         this.landmarker = await this.createWithDelegate(fileset, 'CPU');
         this.delegate = 'CPU';
+        logDelegate('pose', VISION_CONFIG.mediapipe.delegate, this.delegate, gpuError);
       }
       this.segmentationOn = false;
       this.modelOn = 'full';
